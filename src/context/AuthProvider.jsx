@@ -1,50 +1,73 @@
 import { useEffect, useState } from 'react'
 import {
- createUserWithEmailAndPassword, signInWithEmailAndPassword,
- signInWithPopup, GoogleAuthProvider, signOut,
- onAuthStateChanged, updateProfile,
- sendPasswordResetEmail,  
+  createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signInWithPopup, GoogleAuthProvider, signOut,
+  onAuthStateChanged, updateProfile, sendPasswordResetEmail,
 } from 'firebase/auth'
 import { auth } from '../firebase.js'
 import { AuthContext } from './auth-context.js'
+import { ensureUserProfile, subscribeToProfile } from '../services/users.js'
 
 export function AuthProvider({ children }) {
- const [user, setUser] = useState(null)
- const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState(null)
+  const [profile, setProfile] = useState(null) // NEW
+  const [loading, setLoading] = useState(true)
 
- useEffect(() => {
-   const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
-     setUser(firebaseUser)
-     setLoading(false)
-   })
-   return unsubscribe
- }, [])
+  useEffect(() => {
+    let stopProfile = () => {}
+    
+    const stopAuth = onAuthStateChanged(auth, async (firebaseUser) => {
+      stopProfile()
+      setUser(firebaseUser)
+      
+      if (!firebaseUser) {
+        setProfile(null)
+        setLoading(false)
+        return
+      }
 
- async function register(name, email, password) {
-   const credential = await createUserWithEmailAndPassword(auth, email, password)
-   await updateProfile(credential.user, { displayName: name })
-   setUser({ ...credential.user, displayName: name })
- }
+      setLoading(true)
+      try {
+        await ensureUserProfile(firebaseUser)
+      } catch (err) {
+        console.error(err)
+      }
 
- function login(email, password) {
-   return signInWithEmailAndPassword(auth, email, password)
- }
+      stopProfile = subscribeToProfile(
+        firebaseUser.uid,
+        (p) => { setProfile(p); setLoading(false) },
+        () => setLoading(false)
+      )
+    })
 
- function loginWithGoogle() {
-   return signInWithPopup(auth, new GoogleAuthProvider())
- }
+    return () => { stopAuth(); stopProfile() }
+  }, [])
 
- function logout() {
-   return signOut(auth)
- }
+  async function register(name, email, password) {
+    const credential = await createUserWithEmailAndPassword(auth, email, password)
+    await updateProfile(credential.user, { displayName: name })
+    await ensureUserProfile(credential.user, name)
+    setUser({ ...credential.user, displayName: name })
+  }
 
- // 2. Add the reset function
- function resetPassword(email) {
-   return sendPasswordResetEmail(auth, email)
- }
+  function login(email, password) {
+    return signInWithEmailAndPassword(auth, email, password)
+  }
 
- // 3. Add resetPassword to the value object
- const value = { user, loading, register, login, loginWithGoogle, logout, resetPassword }
- 
- return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  function loginWithGoogle() {
+    return signInWithPopup(auth, new GoogleAuthProvider())
+  }
+
+  function logout() {
+    return signOut(auth)
+  }
+
+  function resetPassword(email) {
+    return sendPasswordResetEmail(auth, email)
+  }
+
+  const role = profile?.role ?? null
+  const value = { user, profile, role, loading, register, login, loginWithGoogle, logout, resetPassword }
+  
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -9,7 +9,7 @@ import { useAuth } from '../hooks/useAuth.js'
 function Header() {
   // Pull count from context (auto re-renders when cart changes)
   const { count } = useCart();
-  const { user, logout } = useAuth()
+const { user, role, logout } = useAuth()
 const navigate = useNavigate()
 
 async function handleLogout() {
@@ -29,6 +29,9 @@ async function handleLogout() {
         <NavLink to="/cart" className="link">Cart <span className="badge">{count}</span></NavLink>
         {user ? (
         <>
+        {role === 'vendor' && <NavLink to="/dashboard" className="link">Dashboard</NavLink>}
+{role === 'admin' && <NavLink to="/admin" className="link">Admin</NavLink>}
+{role === 'student' && <NavLink to="/become-vendor" className="link">Sell food</NavLink>}
         <span className="user-name">Hi, {user.displayName || user.email}</span>
         <button type="button" className="link" onClick={handleLogout}>Log out</button>
         </>

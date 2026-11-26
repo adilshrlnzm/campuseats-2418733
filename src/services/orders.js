@@ -4,7 +4,8 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase.js'
 
-// One order per vendor in the cart, written atomically.
+// --- STUDENT ORDER FUNCTIONS ---
+
 export async function placeOrders(user, cart, details) {
   const byVendor = new Map()
   for (const line of cart) {
@@ -22,6 +23,7 @@ export async function placeOrders(user, cart, details) {
       pickupTime: details.pickupTime,
       vendorId,
       vendorName: lines[0].item.vendorName,
+      vendorOwnerUid: lines[0].item.vendorOwnerUid ?? null, // ADDED IN PART B
       items: lines.map(({ item, qty }) => ({
         itemId: item.id,
         name: item.name,
@@ -42,7 +44,6 @@ export function subscribeToMyOrders(uid, onData, onError) {
     q,
     (snapshot) => {
       const orders = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))
-      // newest first; sorted here because where() + orderBy() on another field needs an index
       orders.sort(
         (a, b) =>
           (b.createdAt?.toMillis?.() ?? Date.now()) -
@@ -54,12 +55,27 @@ export function subscribeToMyOrders(uid, onData, onError) {
   )
 }
 
-// Update: change ONE field. Other fields of the order stay as-is.
 export function changePickupTime(orderId, pickupTime) {
   return updateDoc(doc(db, 'orders', orderId), { pickupTime })
 }
 
-// Delete: remove the whole document.
 export function cancelOrder(orderId) {
   return deleteDoc(doc(db, 'orders', orderId))
+}
+
+// --- VENDOR DASHBOARD FUNCTIONS ---
+
+export const STATUSES = ['Received', 'Preparing', 'Ready', 'Collected']
+
+export function subscribeToVendorOrders(ownerUid, onData, onError) {
+  const q = query(collection(db, 'orders'), where('vendorOwnerUid', '==', ownerUid))
+  return onSnapshot(
+    q, 
+    (s) => onData(s.docs.map((d) => ({ id: d.id, ...d.data() }))), 
+    onError
+  )
+}
+
+export const updateOrderStatus = (orderId, status) => {
+  return updateDoc(doc(db, 'orders', orderId), { status })
 }

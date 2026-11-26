@@ -1,68 +1,78 @@
-import {
-  collection, doc, onSnapshot, query, where, writeBatch, getDocs,
-} from 'firebase/firestore'
+import { collection, doc, onSnapshot, query, where, addDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, getDocs } from 'firebase/firestore'
 import { db } from '../firebase.js'
 
+const list = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }))
+
 export function subscribeToVendors(onData, onError) {
-  return onSnapshot(
-    collection(db, 'vendors'),
-    (snapshot) => onData(snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))),
-    onError,
-  )
+  // TODO 2 filled in: only approved stalls
+  const q = query(collection(db, 'vendors'), where('approved', '==', true))
+  return onSnapshot(q, (s) => onData(list(s)), onError)
 }
 
 export function subscribeToVendor(vendorId, onData, onError) {
-  return onSnapshot(
-    doc(db, 'vendors', vendorId),
-    (snap) => onData(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-    onError,
-  )
+  return onSnapshot(doc(db, 'vendors', vendorId), (snap) => onData(snap.exists() ? { id: snap.id, ...snap.data() } : null), onError)
 }
 
-// Menus are a subcollection: vendors/{vendorId}/menu/{itemId}.
-// B6 (digit 1): `category` === 'All' (or falsy) → no `where`, full menu.
-// Otherwise → where('category', '==', category) runs a real filtered query.
-export function subscribeToMenu(vendorId, category, onData, onError) {
-  const base = collection(db, 'vendors', vendorId, 'menu')
-  const q = category && category !== 'All'
-    ? query(base, where('category', '==', category))
-    : base
-
-  return onSnapshot(
-    q,
-    (snapshot) =>
-      onData(snapshot.docs.map((d) => ({ id: d.id, vendorId, ...d.data() }))),
-    onError,
-  )
+export function subscribeToMyVendor(uid, onData, onError) {
+  const q = query(collection(db, 'vendors'), where('ownerUid', '==', uid))
+  return onSnapshot(q, (s) => onData(list(s)[0] ?? null), onError)
 }
 
-// One-time read across all vendors' menus.
-// FavouritesPage uses this to look up items by ID (favourites store IDs only).
+export function subscribeToPendingVendors(onData, onError) {
+  const q = query(collection(db, 'vendors'), where('approved', '==', false))
+  return onSnapshot(q, (s) => onData(list(s)), onError)
+}
+
+export function subscribeToMenu(vendorId, onData, onError) {
+  return onSnapshot(
+    collection(db, 'vendors', vendorId, 'menu'), 
+    // Add vendorId here so the cart knows which shop it belongs to!
+    (s) => onData(s.docs.map((d) => ({ id: d.id, vendorId, ...d.data() }))), 
+    onError
+  )
+}
+export function applyAsVendor(user, { name, location, openHours }) {
+  return addDoc(collection(db, 'vendors'), {
+    name, location, openHours, isOpen: false,
+    approved: false, ownerUid: user.uid, createdAt: serverTimestamp(),
+  })
+}
+
+export async function approveVendor(vendor) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'vendors', vendor.id), { approved: true })
+  batch.update(doc(db, 'users', vendor.ownerUid), { role: 'vendor' })
+  await batch.commit()
+}
+
+export const setVendorOpen = (vendorId, isOpen) => updateDoc(doc(db, 'vendors', vendorId), { isOpen })
+
+export async function addMenuItem(vendorId, item) {
+  const ref = doc(collection(db, 'vendors', vendorId, 'menu'))
+  await setDoc(ref, { ...item, photoUrl: item.photoUrl || null, available: true })
+}
+
+export const setItemAvailable = (vendorId, itemId, available) => updateDoc(doc(db, 'vendors', vendorId, 'menu', itemId), { available })
+export const deleteMenuItem = (vendorId, itemId) => deleteDoc(doc(db, 'vendors', vendorId, 'menu', itemId))
+
 export async function getAllMenuItems() {
-  const vendorsSnap = await getDocs(collection(db, 'vendors'))
+  const vendorsSnap = await getDocs(query(collection(db, 'vendors'), where('approved', '==', true)))
   const results = []
   for (const vDoc of vendorsSnap.docs) {
     const menuSnap = await getDocs(collection(db, 'vendors', vDoc.id, 'menu'))
     menuSnap.docs.forEach((mDoc) => {
-      results.push({
-        id: mDoc.id,
-        vendorId: vDoc.id,
-        vendorName: vDoc.data().name,
-        ...mDoc.data(),
-      })
+      results.push({ id: mDoc.id, vendorId: vDoc.id, vendorName: vDoc.data().name, ...mDoc.data() })
     })
   }
   return results
 }
 
-// Copy public/api/vendors.json into Firestore. A batch writes all or nothing.
-// Derives `categories` per vendor so the B6 filter dropdown has options.
 export async function seedDemoData(vendors) {
   const batch = writeBatch(db)
   for (const { menu, id, ...vendor } of vendors) {
     const categories = [...new Set(menu.map((m) => m.category).filter(Boolean))]
-    batch.set(doc(db, 'vendors', id), { ...vendor, categories })
-
+    // ADDED: approved: true and ownerUid: null so they show up
+    batch.set(doc(db, 'vendors', id), { ...vendor, categories, approved: true, ownerUid: null })
     for (const { id: itemId, ...item } of menu) {
       batch.set(doc(db, 'vendors', id, 'menu', itemId), item)
     }

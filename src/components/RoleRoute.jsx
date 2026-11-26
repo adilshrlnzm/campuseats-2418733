@@ -1,0 +1,18 @@
+import { Navigate, Outlet } from 'react-router'
+import { useAuth } from '../hooks/useAuth.js'
+import { Loading } from './Status.jsx'
+
+function RoleRoute({ roles }) {
+  const { user, role, loading } = useAuth()
+  if (loading) return <Loading />
+  if (!user) return <Navigate to="/login" replace />
+  
+  // TODO 1 filled in:
+  if (!roles.includes(role)) {
+    return <p className="muted" style={{ marginTop: '2rem', textAlign: 'center' }}>This page is for {roles.join(' or ')} accounts.</p>
+  }
+  
+  return <Outlet />
+}
+
+export default RoleRoute

@@ -1,22 +1,21 @@
 import { useEffect, useState } from 'react'
 import { subscribeToVendor, subscribeToMenu } from '../services/vendors.js'
 
-export function useVendor(vendorId, category = 'All') {
-  const [vendor, setVendor] = useState(undefined) // undefined = loading, null = not found
+export function useVendor(vendorId) {
+  const [vendor, setVendor] = useState(undefined)
   const [menu, setMenu] = useState([])
   const [error, setError] = useState(null)
 
-  // Vendor doc: live on mount, whenever vendorId changes.
   useEffect(() => {
     const stop = subscribeToVendor(vendorId, setVendor, (err) => setError(err.message))
     return stop
   }, [vendorId])
 
-  // Menu: live, and re-subscribes when category changes (B6).
   useEffect(() => {
-    const stop = subscribeToMenu(vendorId, category, setMenu, (err) => setError(err.message))
+    // This must be: subscribeToMenu(vendorId, onData, onError)
+    const stop = subscribeToMenu(vendorId, setMenu, (err) => setError(err.message))
     return stop
-  }, [vendorId, category])
+  }, [vendorId])
 
   return { vendor, menu, loading: vendor === undefined && !error, error }
 }
