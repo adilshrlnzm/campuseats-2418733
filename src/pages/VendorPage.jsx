@@ -1,78 +1,88 @@
-// useState - for the "favourites only" toggle
-import { useState } from 'react';
-// useParams reads ":id" from URL. Link for navigation.
-import { useParams, Link } from 'react-router';
-// useVendors fetches vendors. useCart reads favourites.
-import { useVendors } from '../hooks/useVendors';
-import { useCart } from '../hooks/useCart';
-// MenuList renders the grid of items
-import MenuList from '../components/MenuList';
-// Loading / Error components
-import { Loading, ErrorMessage } from '../components/Status';
+import { useState } from 'react'
+import { useParams, Link } from 'react-router'
+import { useVendor } from '../hooks/useVendor'
+import { useCart } from '../hooks/useCart'
+import MenuList from '../components/MenuList'
+import { Loading, ErrorMessage } from '../components/Status'
 
 function VendorPage() {
-  // Grab id from URL, e.g. /vendor/abc → id="abc"
-  const { id } = useParams();
-  const { vendors, loading, error, reload } = useVendors();
-  const { favorites } = useCart();
+  const { id } = useParams()
+  // B6 (digit 1): category lives in state and drives the Firestore query.
+  const [category, setCategory] = useState('All')
+  const [showFavOnly, setShowFavOnly] = useState(false)
 
-  // Local state for the checkbox
-  const [showFavOnly, setShowFavOnly] = useState(false);
+  const { vendor, menu, loading, error } = useVendor(id, category)
+  const { favorites } = useCart()
 
-  // Loading / error guards
-  if (loading) return <Loading />;
-  if (error) return <ErrorMessage message={error} onRetry={reload} />;
-
-  // Find the vendor whose id matches the URL
-  const vendor = vendors.find((v) => v.id === id);
-
-  // If no match → friendly message
+  if (loading) return <Loading />
+  if (error) return <ErrorMessage message={error} onRetry={() => window.location.reload()} />
   if (!vendor) {
     return (
       <div className="card" style={{ textAlign: 'center' }}>
         <h2>Vendor not found</h2>
         <Link to="/">Back to home</Link>
       </div>
-    );
+    )
   }
 
-  // Safety net: treat missing menu as empty array
-  const menuItems = vendor.menu || [];
-  // If checkbox on, keep only favourited items; else show all
-  const filteredMenu = showFavOnly
-    ? menuItems.filter((item) => favorites.includes(item.id))
-    : menuItems;
+  // Fallback for un-re-seeded databases: derive categories from whatever menu we have.
+  const categories = vendor.categories?.length
+    ? vendor.categories
+    : [...new Set(menu.map((m) => m.category).filter(Boolean))]
+
+  // Each cart line needs its vendor so orders can be split per vendor.
+  const itemsWithVendor = menu.map((item) => ({ ...item, vendorName: vendor.name }))
+  const visibleItems = showFavOnly
+    ? itemsWithVendor.filter((item) => favorites.includes(item.id))
+    : itemsWithVendor
 
   return (
     <section>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem' }}>
-        <h2 className="section-title" style={{ margin: 0 }}>Menu: {vendor.name}</h2>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginTop: '1.5rem',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+        }}
+      >
+        <h2 className="section-title" style={{ margin: 0 }}>
+          Menu: {vendor.name}
+        </h2>
 
-        {/* Controlled checkbox - checked mirrors state, onChange updates it */}
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 'bold' }}>
-          <input
-            type="checkbox"
-            checked={showFavOnly}
-            onChange={(e) => setShowFavOnly(e.target.checked)}
-            style={{ width: '18px', height: '18px' }}
-          />
-          Favourites only
-        </label>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {/* B6: category filter — a real Firestore query */}
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 'bold' }}>
+            Category
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              style={{ padding: '0.35rem', borderRadius: '8px', border: '1px solid #c5cbd3' }}
+            >
+              <option value="All">All</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+
+          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 'bold' }}>
+            <input
+              type="checkbox"
+              checked={showFavOnly}
+              onChange={(e) => setShowFavOnly(e.target.checked)}
+              style={{ width: '18px', height: '18px' }}
+            />
+            Favourites only
+          </label>
+        </div>
       </div>
 
-      {/* Pass the (possibly filtered) menu to MenuList */}
-      <MenuList items={filteredMenu} />
+      <MenuList items={visibleItems} />
     </section>
-  );
+  )
 }
 
-export default VendorPage;
-
-// ============================================================
-// SUMMARY
-// ============================================================
-// One vendor's menu page. Reads :id from the URL, finds that
-// vendor in the vendors list, and shows their menu via MenuList.
-// A checkbox lets the user show only favourites. Think of it as
-// one restaurant's menu page.
-// ============================================================
+export default VendorPage

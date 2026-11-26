@@ -18,10 +18,8 @@ function validate(values) {
   return errors;
 }
 
-function CheckoutForm({ onPlaceOrder }) {
-  // Controlled state for every field
-  const [values, setValues] = useState({ name: '', mahallah: '', pickupTime: '' });
-  // Error state (same keys, only populated after submit)
+function CheckoutForm({ defaultName = '', onPlaceOrder }) {  // Controlled state for every field
+const [values, setValues] = useState({ name: defaultName, mahallah: '', pickupTime: '' });  // Error state (same keys, only populated after submit)
   const [errors, setErrors] = useState({});
 
   // One generic handler for ALL inputs.

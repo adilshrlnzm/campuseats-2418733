@@ -1,20 +1,29 @@
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CartContext } from './cart-context';
-import { useAuth } from '../hooks/useAuth'; // Import useAuth
+import { useAuth } from '../hooks/useAuth';
+import { toggleFavInFirestore, subscribeToFavourites } from '../services/favourites';
 
 export function CartProvider({ children }) {
-  const { user } = useAuth(); // Get the logged-in user
-  const isGuest = !user; // Check if they are a guest
+  const { user } = useAuth();
+  const isGuest = !user;
 
-  // Generate keys ending in user.uid (or 'guest' if not logged in)
+  // Cart stays in localStorage (just like Week 5)
   const cartKey = user ? `ce-cart-${user.uid}` : 'ce-cart-guest';
-  const ordersKey = user ? `ce-orders-${user.uid}` : 'ce-orders-guest';
-  const favsKey = user ? `ce-favs-${user.uid}` : 'ce-favs-guest';
-
-  // Pass isGuest to skipSave
   const [cart, setCart] = useLocalStorage(cartKey, [], isGuest);
-  const [orders, setOrders] = useLocalStorage(ordersKey, [], isGuest);
-  const [favorites, setFavorites] = useLocalStorage(favsKey, [], isGuest);
+
+  // Favourites now come from Firestore! 
+  const [favorites, setFavorites] = useState([]);
+
+  // Listen to Firestore for favourites
+  useEffect(() => {
+    if (!user) {
+      setFavorites([]);
+      return;
+    }
+    const unsubscribe = subscribeToFavourites(user.uid, setFavorites);
+    return unsubscribe;
+  }, [user]);
 
   const count = cart.reduce((n, line) => n + line.qty, 0);
   const total = cart.reduce((sum, line) => sum + line.item.price * line.qty, 0);
@@ -43,24 +52,17 @@ export function CartProvider({ children }) {
     setCart((prev) => prev.filter((line) => line.item.id !== itemId));
   };
 
-  const placeOrder = (details) => {
-    const newOrder = { ...details, cart: [...cart], total, date: new Date().toISOString() };
-    setOrders((prev) => [...prev, newOrder]);
-    setCart([]);
-    return newOrder;
-  };
+  const clearCart = () => setCart([]);
 
   const toggleFavorite = (itemId) => {
-    setFavorites((prev) =>
-      prev.includes(itemId)
-        ? prev.filter(id => id !== itemId)
-        : [...prev, itemId]
-    );
+    if (!user) return;
+    const isFav = favorites.includes(itemId);
+    toggleFavInFirestore(user.uid, itemId, isFav);
   };
 
   return (
     <CartContext.Provider
-      value={{ cart, orders, count, total, addToCart, changeQty, removeFromCart, placeOrder, favorites, toggleFavorite }}
+      value={{ cart, count, total, addToCart, changeQty, removeFromCart, clearCart, favorites, toggleFavorite }}
     >
       {children}
     </CartContext.Provider>

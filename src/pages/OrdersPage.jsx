@@ -1,49 +1,53 @@
-// Link for the empty-state / back button
-import { Link } from 'react-router';
-// useCart - read the orders array
-import { useCart } from '../hooks/useCart';
+import { Link } from 'react-router'
+import { useMyOrders } from '../hooks/useMyOrders'
+import { Loading, ErrorMessage } from '../components/Status'
+import OrderStatus from '../components/OrderStatus'
+import OrderActions from '../components/OrderActions'
 
 function OrdersPage() {
-  // orders = array of { name, mahallah, pickupTime, cart, total, date }
-  const { orders } = useCart();
+  const { orders, loading, error } = useMyOrders()
 
-  // Empty state
+  if (loading) return <Loading />
+  if (error) return <ErrorMessage message={error} onRetry={() => window.location.reload()} />
+
   if (orders.length === 0) {
     return (
       <div className="card" style={{ textAlign: 'center' }}>
         <h2>No orders yet</h2>
         <Link to="/">Go to menu</Link>
       </div>
-    );
+    )
   }
 
   return (
     <div>
       <h2 className="section-title">My Orders</h2>
+      <p className="muted">Status updates appear here live.</p>
+
       <ul className="order-list">
-        {/* One card per order. index as key is fine (orders never reorder). */}
-        {orders.map((order, index) => (
-          <li key={index} className="card" style={{ marginBottom: '1rem' }}>
-            <h3>Order #{index + 1}</h3>
-            {/* Pickup details */}
-            <p className="muted">Pickup at: {order.mahallah} at {order.pickupTime}</p>
-            {/* Total */}
-            <p className="price">Total: RM {order.total.toFixed(2)}</p>
+        {orders.map((order) => (
+          <li key={order.id} className="card" style={{ marginBottom: '1rem' }}>
+            <p className="cart-name">
+              {order.vendorName} · pickup {order.pickupTime}
+            </p>
+            <p className="muted">
+              {order.items.map((i) => `${i.qty}× ${i.name}`).join(', ')}
+            </p>
+            <p className="muted">
+              Placed{' '}
+              {order.createdAt
+                ? order.createdAt.toDate().toLocaleString('en-MY')
+                : 'just now'}
+            </p>
+            <p className="price">RM {order.total.toFixed(2)}</p>
+            <OrderStatus status={order.status} />
+            {order.status === 'Received' && <OrderActions order={order} />}
           </li>
         ))}
       </ul>
       <Link to="/" className="btn">Back to Menu</Link>
     </div>
-  );
+  )
 }
 
-export default OrdersPage;
-
-// ============================================================
-// SUMMARY
-// ============================================================
-// Shows a list of past orders (mahallah, pickup time, total).
-// Shows "No orders yet" if the list is empty. Data comes from
-// the orders array in context (persisted via localStorage).
-// Think of it as your order history.
-// ============================================================
+export default OrdersPage

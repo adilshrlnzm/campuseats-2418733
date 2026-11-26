@@ -11,6 +11,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthProvider'; 
+import SeedPage from './pages/SeedPage';
 
 export default function App() {
   return (
@@ -23,6 +24,7 @@ export default function App() {
                 <Route path="vendor/:id" element={<VendorPage />} />
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />
+                {import.meta.env.DEV && <Route path="seed" element={<SeedPage />} />}
                 <Route path="favourites" element={<FavouritesPage />} />
                 {/* Everything inside ProtectedRoute needs a signed-in user */}
                 <Route element={<ProtectedRoute />}>
