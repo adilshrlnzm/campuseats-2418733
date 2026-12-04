@@ -1,7 +1,7 @@
-import { useState } from 'react';
 import { Link } from 'react-router'; // Import Link
 import { useCart } from '../hooks/useCart';
 import { useAuth } from '../hooks/useAuth'; // Import useAuth
+import { memo, useState } from 'react';
 
 function MenuItemCard({ item }) {
   const { addToCart, favorites, toggleFavorite } = useCart();
@@ -58,4 +58,4 @@ function MenuItemCard({ item }) {
   );
 }
 
-export default MenuItemCard;
+export default memo(MenuItemCard);

@@ -1,22 +1,12 @@
 // useState for form values + validation errors
 import { useState } from 'react';
+import { validateCheckout } from '../validation.js';
 
 // Constant mahallah list for the dropdown
 const MAHALLAHS = ['Ali', 'Aminah', 'Faruq', 'Asiah', 'Bilal', 'Hafsa', 'Uthman', 'Zubair'];
 
 // Pure validation: values in → errors object out. {} = valid.
-function validate(values) {
-  const errors = {};
-  // Name: at least 3 non-whitespace characters
-  if (values.name.trim().length < 3) errors.name = 'Enter your name (at least 3 characters).';
-  // Mahallah: must be selected
-  if (!values.mahallah) errors.mahallah = 'Mahallah must be chosen.';
-  // Pickup time: string comparison works for "HH:MM"
-  if (values.pickupTime < '07:00' || values.pickupTime > '22:00') {
-    errors.pickupTime = 'Pickup time must be between 07:00 and 22:00.';
-  }
-  return errors;
-}
+  
 
 function CheckoutForm({ defaultName = '', onPlaceOrder }) {  // Controlled state for every field
 const [values, setValues] = useState({ name: defaultName, mahallah: '', pickupTime: '' });  // Error state (same keys, only populated after submit)
@@ -32,7 +22,7 @@ const [values, setValues] = useState({ name: defaultName, mahallah: '', pickupTi
 
   function handleSubmit(event) {
     event.preventDefault();          // stop page reload
-    const found = validate(values);  // run validation
+   const found = validateCheckout(values) // run validation
     setErrors(found);                // show errors
     // No error keys → form is valid → tell the parent
     if (Object.keys(found).length === 0) {

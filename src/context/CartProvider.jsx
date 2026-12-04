@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { CartContext } from './cart-context';
 import { useAuth } from '../hooks/useAuth';
@@ -8,14 +8,10 @@ export function CartProvider({ children }) {
   const { user } = useAuth();
   const isGuest = !user;
 
-  // Cart stays in localStorage (just like Week 5)
   const cartKey = user ? `ce-cart-${user.uid}` : 'ce-cart-guest';
   const [cart, setCart] = useLocalStorage(cartKey, [], isGuest);
-
-  // Favourites now come from Firestore! 
   const [favorites, setFavorites] = useState([]);
 
-  // Listen to Firestore for favourites
   useEffect(() => {
     if (!user) {
       setFavorites([]);
@@ -25,10 +21,7 @@ export function CartProvider({ children }) {
     return unsubscribe;
   }, [user]);
 
-  const count = cart.reduce((n, line) => n + line.qty, 0);
-  const total = cart.reduce((sum, line) => sum + line.item.price * line.qty, 0);
-
-  const addToCart = (item) => {
+  const addToCart = useCallback((item) => {
     setCart((prev) => {
       const existing = prev.find((line) => line.item.id === item.id);
       if (existing) {
@@ -38,32 +31,43 @@ export function CartProvider({ children }) {
       }
       return [...prev, { item, qty: 1 }];
     });
-  };
+  }, [setCart]);
 
-  const changeQty = (itemId, delta) => {
+  const changeQty = useCallback((itemId, delta) => {
     setCart((prev) =>
       prev.map((line) =>
         line.item.id === itemId ? { ...line, qty: line.qty + delta } : line
       ).filter((line) => line.qty > 0)
     );
-  };
+  }, [setCart]);
 
-  const removeFromCart = (itemId) => {
+  // THIS IS THE FUNCTION THAT WAS MISSING
+  const removeFromCart = useCallback((itemId) => {
     setCart((prev) => prev.filter((line) => line.item.id !== itemId));
-  };
+  }, [setCart]);
 
-  const clearCart = () => setCart([]);
+  const clearCart = useCallback(() => {
+    setCart([]);
+  }, [setCart]);
 
-  const toggleFavorite = (itemId) => {
+  const toggleFavorite = useCallback((itemId) => {
     if (!user) return;
     const isFav = favorites.includes(itemId);
-    toggleFavInFirestore(user.uid, itemId, isFav);
-  };
+    toggleFavInFirestore(user.uid, isFav ? 'remove' : 'add', itemId);
+  }, [user, favorites]);
+
+  const value = useMemo(() => {
+    const count = cart.reduce((n, line) => n + line.qty, 0);
+    const total = cart.reduce((sum, line) => sum + line.item.price * line.qty, 0);
+    
+    return { 
+      cart, count, total, addToCart, changeQty, removeFromCart, clearCart, 
+      favorites, toggleFavorite 
+    };
+  }, [cart, addToCart, changeQty, removeFromCart, clearCart, favorites, toggleFavorite]);
 
   return (
-    <CartContext.Provider
-      value={{ cart, count, total, addToCart, changeQty, removeFromCart, clearCart, favorites, toggleFavorite }}
-    >
+    <CartContext.Provider value={value}>
       {children}
     </CartContext.Provider>
   );

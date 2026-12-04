@@ -11,17 +11,21 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthProvider'; 
-import SeedPage from './pages/SeedPage';
 import RoleRoute from './components/RoleRoute';
 import BecomeVendorPage from './pages/BecomeVendorPage';
-import AdminPage from './pages/AdminPage';
-import DashboardPage from './pages/DashboardPage';
+import { lazy, Suspense } from 'react';
+import { Loading } from './components/Status';  
+
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const SeedPage = lazy(() => import('./pages/SeedPage'));
 
 export default function App() {
   return (
    <BrowserRouter>
         <AuthProvider>
             <CartProvider>
+              <Suspense fallback={<Loading />}>
                 <Routes>
                 <Route element={<Layout />}>
                     <Route index element={<HomePage />} />
@@ -53,6 +57,7 @@ export default function App() {
                     <Route path="*" element={<NotFoundPage />} />
                   </Route>
                 </Routes>
+              </Suspense>
             </CartProvider>
         </AuthProvider>
 </BrowserRouter>

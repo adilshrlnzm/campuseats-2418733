@@ -59,3 +59,34 @@ how to use the like button
 
 - One thing the AI got wrong and how I fixed it:    it didnt get anything wrong.
 
+## Week 6
+
+- Tool(s): Deepseek
+- What I asked for: nothing
+
+- What I kept, changed or rejected, and why: none
+
+- One thing the AI got wrong and how I fixed it:    none
+
+## Week 7
+
+- Tool(s): Deepseek
+- What I asked for: to help doing the rules playground simulation
+
+
+- What I kept, changed or rejected, and why: the ai explained well abt how to u use the feature properly
+
+
+- One thing the AI got wrong and how I fixed it:   it kept getting the feature wrong but i pushed through
+
+## Week 8
+
+- Tool(s): Deepseek
+- What I asked for: to find my error in my code.
+
+
+- What I kept, changed or rejected, and why: i kept the code, there was a typo in my coding.
+
+
+- One thing the AI got wrong and how I fixed it:  it didnt get anything wrong.
+
