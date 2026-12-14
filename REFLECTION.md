@@ -42,13 +42,17 @@ data, and which line of your code reads it? Paste that line.
 
 answer:
 
-My feature is filtering the menu by category. The category lives in each menu item document at vendors/{vendorId}/menu/{itemId} in a field called category. I also save a list of all categories on the shop document itself so the dropdown has options without needing a second query. When the user picks a category, VendorPage saves it in state and passes it to useVendor. That hook watches for category changes and starts a new query each time. The line of code that reads the filtered data is in subscribeToMenu in my vendors service:
+My feature is Favourites. Each user's favourites are stored in a single document at favourites/{uid}, where the document ID is the user's UID. The document has one field, items, which is an array of menu item IDs, for example ["2418733-s2", "2418733-s3", "2418733-s1"]. The rule `match /favourites/{uid} { allow read, write: if isUser(uid); }` protects it, so only the signed-in user can read or write their own favourites document.
 
-"const q = category && category !== 'All'
-  ? query(base, where('category', '==', category))
-  : base"
+The line of code that reads the favourites data is in src/services/favourites.js inside subscribeToFavourites:
 
-  When the user picks All, the query is just the whole menu. When they pick a real category, Firestore only sends back items that match. Because it is connected to Firestore, any change I make in the console shows up on the page right away.
+export function subscribeToFavourites(uid, onData) {
+  return onSnapshot(doc(db, 'favourites', uid), (snap) => {
+    onData(snap.exists() ? snap.data().items || [] : [])
+  })
+}
+
+CartProvider calls subscribeToFavourites(user.uid, setFavorites), so the favourites array updates live. When a user clicks the heart in MenuItemCard, toggleFavorite calls toggleFavInFirestore(user.uid, itemId, isFav), which uses arrayUnion/arrayRemove with { merge: true } to add or remove that item ID. VendorPage uses favorites to filter the menu when "Favourites only" is checked, and FavouritesPage uses favorites to show only hearted items.
 
 
 ### Week 7 reflection
@@ -88,3 +92,17 @@ Q3: Why is hiding the vendor buttons in React not enough to stop a
 student changing a menu price? What actually stops it?
 
 Answer : Hiding a button in React only changes what the user sees on their screen. Anyone can open the browser's developer tools and run a Firestore updateDoc command directly from the console. React cannot stop this because the code is running on the student's computer. The only thing that actually stops them is the Firestore Security Rules. When the student tries to send the update to the server, the server checks the rules, sees they are not the shop owner, and rejects the request with a "permission-denied" error.
+
+#### Week 8 reflection
+
+Q1: List your tests (at least 3). For each: what it checks, and what bug it would catch.
+
+Answer: I wrote tests for my Checkout validation, ProtectedRoute, and MenuItemCard. The validation test checks that a user cannot submit an order with an empty name or an invalid pickup time. It would catch bugs where a student might accidentally submit an empty order. The ProtectedRoute test checks that a guest is redirected to the login page, preventing bugs where an unauthenticated user might access the orders page. The MenuItemCard test checks that clicking "Add to cart" calls the cart function and that "Unavailable" items are disabled. It would catch UI bugs where a sold-out item could still be added to the cart.
+
+Q2: Your deployment: the steps you ran, your live URL, and one problem you hit with its fix.
+
+Answer: I installed the Firebase CLI, logged in, and ran firebase init hosting. I set the public directory to dist and configured it as a single-page app. I then ran npm run build to compile the app and firebase deploy to upload it. My live URL is https://campuseats-2418733.web.app. The main problem I hit was a deployment error: "Error reading rules file firestore.rules". This happened because firebase.json was trying to deploy my security rules, but I hadn't created the firestore.rules file in my project root yet. I fixed it by creating the file, pasting my Week 7 rules into it, and running firebase deploy again.
+
+Q3: One decision from Weeks 5-8 you would make differently now, and why.
+
+Answer: Keeping the Cart in Firestore, I would have put the shopping cart in Firestore instead of keeping it in the browser's localStorage. I kept the cart in localStorage because it was faster to build and didn't use up database reads. But this means the cart does not sync. If a student adds a meal to their cart on their laptop and then opens the app on their phone, the cart is empty. If I stored the cart in Firestore, it would sync across all their devices just like the favourites feature does. It would make the user experience much better.

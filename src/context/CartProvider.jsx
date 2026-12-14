@@ -53,7 +53,7 @@ export function CartProvider({ children }) {
   const toggleFavorite = useCallback((itemId) => {
     if (!user) return;
     const isFav = favorites.includes(itemId);
-    toggleFavInFirestore(user.uid, isFav ? 'remove' : 'add', itemId);
+    toggleFavInFirestore(user.uid, itemId, isFav);
   }, [user, favorites]);
 
   const value = useMemo(() => {
